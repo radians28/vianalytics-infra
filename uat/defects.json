@@ -1,0 +1,147 @@
+[
+ {
+  "id": "DEF-01",
+  "cases": [],
+  "severity": "Critical",
+  "title": "SKU Master fails on a new database (v_life_stage missing)",
+  "steps": "Create an empty database, run the migrations, open SKU Master.",
+  "expected": "The SKU list loads.",
+  "actual": "HTTP 500: relation \"royal_canin.v_life_stage\" does not exist. No migration creates m_life_stage or v_life_stage.",
+  "comment": "Worked around on the UAT database only (table and view copied from the old dev database) so testing could continue. A migration is needed.",
+  "evidence": ""
+ },
+ {
+  "id": "DEF-02",
+  "cases": [
+   "REV-10"
+  ],
+  "severity": "High",
+  "title": "A Member can approve a SKU review",
+  "steps": "Sign in as Member, open a Paused upload, Validate & Sanitize, decide every listing, approve.",
+  "expected": "Refused; resolving SKU reviews is Admin only.",
+  "actual": "HTTP 200 and the SKU master was changed. The resolve endpoint has no admin role check.",
+  "comment": "",
+  "evidence": ""
+ },
+ {
+  "id": "DEF-03",
+  "cases": [
+   "ORD-09",
+   "E2E-01"
+  ],
+  "severity": "High",
+  "title": "Real TikTok Shop export cannot be loaded",
+  "steps": "Upload Tiktok-202610-11.xlsx as TikTok Shop.",
+  "expected": "Completed or Paused.",
+  "actual": "Failed: \"No order rows found in the file\". All rows have Purchase Channel \"Aplikasi TikTok\"; the loader only accepts \"TikTok\" or \"Tokopedia\".",
+  "comment": "airflow/dags/staging/tiktok_tokped.py, TABLES. The UI shows only \"Processing failed\" after about 10 minutes of retries.",
+  "evidence": ""
+ },
+ {
+  "id": "DEF-04",
+  "cases": [
+   "TRF-05",
+   "E2E-01"
+  ],
+  "severity": "High",
+  "title": "Real Lazada traffic export (.xls) is refused",
+  "steps": "Traffic Upload, Lazada, load Metrik-Lazada-202611.xls.",
+  "expected": "Loaded.",
+  "actual": "\"Could not read the file as xls: Cannot detect file format\". Both real exports fail in the calamine reader; xlrd reads them.",
+  "comment": "Workaround: re-save the file as .xlsx.",
+  "evidence": ""
+ },
+ {
+  "id": "DEF-05",
+  "cases": [
+   "AUTH-02"
+  ],
+  "severity": "High",
+  "title": "Wrong password shows no error message",
+  "steps": "Sign in with a valid email and a wrong password.",
+  "expected": "An error message is shown.",
+  "actual": "Refused (HTTP 404) with no message.",
+  "comment": "LoginPage never sets the error because store.login returns null.",
+  "evidence": ""
+ },
+ {
+  "id": "DEF-06",
+  "cases": [
+   "NEG-ORD-08"
+  ],
+  "severity": "Medium",
+  "title": "Order file with all rows rejected ends Completed",
+  "steps": "Upload a Shopee file with an impossible date, quantity \"two\" and price \"free\".",
+  "expected": "The user is told the rows were not loaded.",
+  "actual": "Status Completed; 6 rows read, 6 rejected, 0 orders loaded, no error shown.",
+  "comment": "",
+  "evidence": ""
+ },
+ {
+  "id": "DEF-07",
+  "cases": [
+   "AUTH-09"
+  ],
+  "severity": "Low",
+  "title": "Browser Back after logout shows a blank page",
+  "steps": "Log out, press browser Back.",
+  "expected": "The sign-in page.",
+  "actual": "Blank page at /upload. No data is shown.",
+  "comment": "",
+  "evidence": ""
+ },
+ {
+  "id": "DEF-08",
+  "cases": [
+   "ORD-05"
+  ],
+  "severity": "Low",
+  "title": "Two jobs shown as \"#1 Now\" at the same time",
+  "steps": "Queue several order files and watch the pipeline.",
+  "expected": "One job marked #1 Now, the others Queued.",
+  "actual": "Two jobs Processing, both \"#1 Now\".",
+  "comment": "May be intended parallel processing; product owner to confirm. The table also has no time column, so WIB could not be checked.",
+  "evidence": ""
+ },
+ {
+  "id": "DEF-09",
+  "cases": [
+   "NEG-ORD-03",
+   "NEG-ORD-04"
+  ],
+  "severity": "Low",
+  "title": "Unhelpful failure reason for empty or corrupt order files",
+  "steps": "Upload a 0-byte file, then random bytes named .xlsx.",
+  "expected": "A reason the user can act on.",
+  "actual": "Stored reasons are \"missing column(s)\" and a \"charmap codec\" error; the UI shows only \"Processing failed\".",
+  "comment": "",
+  "evidence": ""
+ },
+ {
+  "id": "DEF-10",
+  "cases": [
+   "TRF-07",
+   "E2E-01"
+  ],
+  "severity": "Low",
+  "title": "UAT script / user guide differ from the app",
+  "steps": "TRF-07 and E2E-01 step 6.",
+  "expected": "Script matches the app.",
+  "actual": "TRF-07: the app reports the missing \"All\" sheet, not the missing Date/Visitors header. E2E-01 step 6 has a Member merging SKUs, but merge is Admin only.",
+  "comment": "Document fix, not an app fix.",
+  "evidence": ""
+ },
+ {
+  "id": "DEF-11",
+  "cases": [
+   "TEAM-02"
+  ],
+  "severity": "Low",
+  "title": "Verification link dialog says the URL format is a placeholder",
+  "steps": "Admin adds a member.",
+  "expected": "No internal note in the dialog.",
+  "actual": "\"Note: this URL format is a placeholder and will be finalized later.\" (TeamView.tsx:369)",
+  "comment": "",
+  "evidence": ""
+ }
+]

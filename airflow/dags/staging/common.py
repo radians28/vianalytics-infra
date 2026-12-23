@@ -76,24 +76,56 @@ def open_source(file_path: str, sheet_names: tuple[str, ...] = ()) -> SourceFile
     `sheet_names` is used, else the first sheet.
     """
     with open(file_path, 'rb') as f:
-        signature = f.read(8)
-    if signature.startswith(XLSX_SIGNATURE):
-        return _open_excel(file_path, 'xlsx', sheet_names)
-    if signature.startswith(XLS_SIGNATURE):
-        return _open_excel(file_path, 'xls', sheet_names)
-    return _open_csv(file_path)
+        head = f.read(CSV_SAMPLE_BYTES)
+    if not head:
+        raise ValueError('The file is empty')
+    for signature, file_format in ((XLSX_SIGNATURE, 'xlsx'), (XLS_SIGNATURE, 'xls')):
+        if head.startswith(signature):
+            try:
+                return _open_excel(file_path, file_format, sheet_names)
+            except Exception as err:
+                raise ValueError(f'The file is damaged: it cannot be read as {file_format}') from err
+    if b'\x00' in head:                                 # binary content under any extension
+        raise ValueError('The file is not a readable Excel or CSV file')
+    try:
+        return _open_csv(file_path)
+    except (UnicodeDecodeError, csv.Error) as err:
+        raise ValueError('The file is not a readable Excel or CSV file') from err
 
 
 def _open_excel(file_path: str, file_format: str, sheet_names: tuple[str, ...]) -> SourceFile:
     # calamine, not openpyxl: TikTok/Tokopedia exports have a sheet xml that
     # openpyxl cannot read
-    from python_calamine import CalamineWorkbook
+    from python_calamine import CalamineError, CalamineWorkbook
 
-    workbook = CalamineWorkbook.from_path(file_path)
+    try:
+        workbook = CalamineWorkbook.from_path(file_path)
+    except CalamineError:
+        if file_format != 'xls':
+            raise
+        return _open_legacy_xls(file_path, sheet_names)
     by_name = {name.lower(): name for name in workbook.sheet_names}
     wanted = next((by_name[n.lower()] for n in sheet_names if n.lower() in by_name), None)
     sheet = workbook.get_sheet_by_name(wanted) if wanted else workbook.get_sheet_by_index(0)
     return SourceFile(file_format, sheet.height, sheet.iter_rows())
+
+
+def _open_legacy_xls(file_path: str, sheet_names: tuple[str, ...]) -> SourceFile:
+    """.xls files whose container calamine rejects (Lazada writes them); xlrd reads them."""
+    import xlrd
+
+    book = xlrd.open_workbook(file_path, ignore_workbook_corruption=True)
+    by_name = {name.lower(): name for name in book.sheet_names()}
+    wanted = next((by_name[n.lower()] for n in sheet_names if n.lower() in by_name), None)
+    sheet = book.sheet_by_name(wanted) if wanted else book.sheet_by_index(0)
+
+    def value(cell):
+        if cell.ctype == xlrd.XL_CELL_DATE:
+            return xlrd.xldate_as_datetime(cell.value, book.datemode)
+        return cell.value
+
+    return SourceFile('xls', sheet.nrows,
+                      ([value(c) for c in sheet.row(i)] for i in range(sheet.nrows)))
 
 
 def _open_csv(file_path: str) -> SourceFile:
