@@ -31,6 +31,8 @@ log = logging.getLogger(__name__)
 
 # Purchase Channel value (lower case) -> staging table
 TABLES = {'tiktok': 'stg_tiktok', 'tokopedia': 'stg_tokopedia'}
+# Indonesian seller-centre exports name TikTok Shop differently
+CHANNEL_ALIASES = {'aplikasi tiktok': 'tiktok', 'applikasi tiktok': 'tiktok'}
 ORDER_ID = re.compile(r'\d+')
 # An ID a spreadsheet turned into a number before the CSV was saved: 5.82837E+17
 # A spreadsheet's scientific form: one-digit mantissa, short exponent (2.30114E+13, 1E+15).
@@ -137,7 +139,7 @@ def _insert_rows(cur, status_cur, upload: dict, rows, run_id: int) -> dict:
             counts['rejected'] += 1                      # description / blank rows
             continue
         channel = (values[channel_idx] or '').lower() if channel_idx < len(values) else ''
-        table = TABLES.get(channel)
+        table = TABLES.get(CHANNEL_ALIASES.get(channel, channel))
         if table is None:
             counts['rejected'] += 1
             counts['unknown_channel'] += 1

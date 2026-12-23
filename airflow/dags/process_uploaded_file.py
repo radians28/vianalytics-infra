@@ -10,12 +10,23 @@ from airflow.sdk import dag, task, get_current_context
 
 from staging.common import fail_upload
 
+def load_file(load, upload: dict) -> dict:
+    """A file the loader rejects (ValueError) fails at once: a retry reads the same bytes, and
+    would hold the queue for its whole retry delay."""
+    try:
+        return load(upload)
+    except ValueError as err:
+        raise AirflowFailException(str(err)) from err
+
+
 @dag(
     dag_id="api_triggered_dag",
     schedule=None,              # on-demand only, triggered by the API
     start_date=datetime(2026, 1, 1),
     catchup=False,
-    max_active_runs=10,         # limit concurrent requests
+    # one upload at a time, FIFO: the run lasts until its orders are loaded (the `done` task waits),
+    # so the next file stays 'Queued' until then
+    max_active_runs=1,
     tags=["api", "on-demand"],
     # upload_progress -> 'Failed' only once a task has used up its retries
     default_args={"retries": 2, "on_failure_callback": fail_upload},
@@ -85,22 +96,22 @@ def trigger_file_to_staging():
     @task
     def process_stg_tiktok_tokped(upload: dict) -> dict:
         from staging import tiktok_tokped
-        return tiktok_tokped.load(upload)
+        return load_file(tiktok_tokped.load, upload)
 
     @task
     def process_stg_shopee(upload: dict) -> dict:
         from staging import shopee
-        return shopee.load(upload)
+        return load_file(shopee.load, upload)
 
     @task
     def process_stg_lazada(upload: dict) -> dict:
         from staging import lazada
-        return lazada.load(upload)
+        return load_file(lazada.load, upload)
 
     @task
     def process_stg_blibli(upload: dict) -> dict:
         from staging import blibli
-        return blibli.load(upload)
+        return load_file(blibli.load, upload)
 
     """
         process_sku_{channel} (sku/process.py) step by step
@@ -167,7 +178,11 @@ def trigger_file_to_staging():
         task_id="done",
         trigger_dag_id=f'handle_order_dag_{channel}',
         trigger_rule="none_failed_min_one_success",
-        wait_for_completion=False,
+        wait_for_completion=True,
+        poke_interval=5,
+        # the order DAG records its own failure on the upload; this task only waits for it to end
+        allowed_states=['success', 'failed'],
+        failed_states=[],
         conf=upload_file
     )
 

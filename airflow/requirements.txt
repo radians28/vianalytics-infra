@@ -5,5 +5,7 @@ pandas
 openpyxl
 # Streams xlsx/xls uploads; TikTok/Tokopedia exports break openpyxl
 python-calamine
+# .xls files calamine rejects (Lazada exports)
+xlrd
 # Product-name similarity for unknown SKUs (sku/matcher.py, TF-IDF)
 scikit-learn

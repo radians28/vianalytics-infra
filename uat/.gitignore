@@ -1,0 +1,7 @@
+.env
+.venv/
+uploads/
+logs/
+results/
+life_stage_fix.sql
+test_data/
